@@ -243,9 +243,12 @@ export default async function router(schema: Schema, config: ConfigStateless) {
                 timeMs: Type.Integer(),
             })),
         }),
+        // Query-string bearer tokens (MapLibre / plain fetch) are allowed here.
+        // CloudTAK 13.124 reads that from the route security scheme, not as_user().
+        security: Auth.security({ token: true }),
     }, async (req, res) => {
         try {
-            await Auth.as_user(config, req, { token: true });
+            await Auth.as_user(config, req);
             await ensureUpstream();
             prune();
             const since = Number(req.query.since) || 0;
@@ -270,9 +273,10 @@ export default async function router(schema: Schema, config: ConfigStateless) {
             // Required for MapLibre raster tiles (cannot set Authorization headers).
             token: Type.Optional(Type.String()),
         }),
+        security: Auth.security({ token: true }),
     }, async (req, res) => {
         try {
-            await Auth.as_user(config, req, { token: true });
+            await Auth.as_user(config, req);
             const raw = String(req.query.url || '');
             let host: string;
             try {

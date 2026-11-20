@@ -78,6 +78,12 @@ cd cloudtak-plugin-livewx
 
 Copies into `app/plugins/livewx-radar/` and `api/stateless/routes/plugin-livewx.ts`, then rebuilds the API image. Afterward: **Settings → Refresh App**.
 
+CloudTAK 13.124 accepts a query-string bearer token through `security: Auth.security({ token: true })` on the route. `Auth.as_user` only takes `{ admin?: boolean }`. An older copy of `plugin-livewx.ts` that still calls `Auth.as_user(config, req, { token: true })` fails `tsc` with `token does not exist`. After a CloudTAK update, re-copy this route (`./install.sh --no-build` or copy `server/plugin-livewx.ts` to `api/stateless/routes/plugin-livewx.ts`) and rebuild. The file is not part of upstream CloudTAK, so an update leaves it in place and the next image build typechecks it. Confirm the new route is the one in the tree:
+
+```bash
+grep -n "Auth.security" "$CLOUDTAK/api/stateless/routes/plugin-livewx.ts"
+```
+
 If the whole CloudTAK UI starts returning **502** (basemap, Atlas sync, other plugins), the API container failed to boot — often from a bad `api/stateless/routes/plugin-livewx.ts`. Remove that file, rebuild/restart the API, then reinstall with a fixed copy:
 
 ```bash
