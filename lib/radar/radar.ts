@@ -507,6 +507,11 @@ export function applySiteMarkers(): void {
     }
 }
 
+/** The tile filter needs MapLibre's protocol hook, which a runtime bundle does not have. */
+export function tileFilterSupported(): boolean {
+    return protocolOn;
+}
+
 export async function init(api: PluginAPI): Promise<void> {
     apiRef = api;
     protocolOn = await ensureFilterProtocol();

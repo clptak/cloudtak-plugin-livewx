@@ -281,6 +281,7 @@ import {
     activeSource,
     currentProduct,
     applyFilter,
+    tileFilterSupported,
     applyOpacity,
     applyRadarSettings,
     availableCodes,
@@ -340,7 +341,7 @@ const providerHint = computed(() => {
     return 'US NEXRAD mosaics and single-site RIDGE via IEM';
 });
 const filterAvailable = computed(() => {
-    if (!iemControls.value) return false;
+    if (!iemControls.value || !tileFilterSupported()) return false;
     const kind = current.value?.filterKind;
     return kind === 'reflectivity' || kind === 'velocity';
 });

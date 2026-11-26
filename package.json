@@ -1,13 +1,18 @@
 {
   "name": "cloudtak-plugin-livewx",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "type": "module",
   "description": "CloudTAK plugin — Atmosphere-class weather: forecast, radar, alerts, lightning, fire/hydro/marine layers",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/ValleyTacticalSolutions/cloudtak-plugin-livewx",
+  "cloudtak": {
+    "name": "LiveWX"
+  },
   "main": "index.js",
   "scripts": {
     "lint": "eslint .",
-    "check": "vue-tsc --noEmit"
+    "check": "vue-tsc --noEmit",
+    "bundle": "node bundle/build.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

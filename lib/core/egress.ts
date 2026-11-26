@@ -2,7 +2,7 @@
  * Single HTTPS egress path: allowlisted hosts via CloudTAK /api/livewx/proxy.
  * Requests must carry the CloudTAK session (Bearer or ?token=).
  */
-import { authHeaders, authToken, refreshAuthToken, withAuthQuery } from './auth-token.ts';
+import { apiUrl, authHeaders, authToken, refreshAuthToken, withAuthQuery } from './auth-token.ts';
 
 export const COORD_DECIMALS = 3;
 export const PROXY_PATH = '/api/livewx/proxy';
@@ -67,7 +67,7 @@ export function hostAllowed(url: string): boolean {
 }
 
 /**
- * Wrap an absolute HTTPS URL (optionally with MapLibre tokens) in the same-origin proxy.
+ * Wrap an absolute HTTPS URL (optionally with MapLibre tokens) in the CloudTAK proxy.
  * Includes ?token= so MapLibre tile fetches authenticate (fonts use the same pattern).
  */
 export function viaProxy(url: string): string {
@@ -75,7 +75,7 @@ export function viaProxy(url: string): string {
     for (const tok of TILE_TOKENS) {
         encoded = encoded.replaceAll(encodeURIComponent(tok), tok);
     }
-    return withAuthQuery(`${PROXY_PATH}?url=${encoded}`);
+    return withAuthQuery(apiUrl(`${PROXY_PATH}?url=${encoded}`));
 }
 
 export type FetchJsonOpts = {

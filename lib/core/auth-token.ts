@@ -4,6 +4,7 @@
  */
 
 let cached: string | undefined;
+let serverBase = '';
 let lastRefresh = 0;
 const REFRESH_MS = 30_000;
 
@@ -46,8 +47,26 @@ async function readToken(): Promise<string | undefined> {
     return fromLocalStorage();
 }
 
+/** Server the iOS / Android app signed in to. Unset in a browser, where paths stay relative. */
+async function readServerUrl(): Promise<string> {
+    let value: string | null | undefined;
+    try {
+        value = (await capacitorPreferences()?.get({ key: 'serverUrl' }))?.value;
+        value ||= localStorage.getItem('CapacitorStorage.serverUrl');
+    } catch {
+        /* ignore */
+    }
+    return (value ?? '').replace(/\/$/, '');
+}
+
+/** A CloudTAK API path as a URL that also works inside the native app. */
+export function apiUrl(path: string): string {
+    return `${serverBase}${path}`;
+}
+
 /** Refresh the cached token (call on plugin init and before layer starts). */
 export async function refreshAuthToken(): Promise<string | undefined> {
+    serverBase = await readServerUrl();
     cached = await readToken();
     lastRefresh = Date.now();
     return cached;

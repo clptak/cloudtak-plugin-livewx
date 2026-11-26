@@ -364,9 +364,9 @@ function onStrike(lat: number, lon: number, timeMs: number): void {
 async function pollRelay(): Promise<void> {
     if (!running) return;
     try {
-        const { authHeaders, refreshAuthToken, withAuthQuery } = await import('../core/auth-token.ts');
+        const { apiUrl, authHeaders, refreshAuthToken, withAuthQuery } = await import('../core/auth-token.ts');
         await refreshAuthToken();
-        const url = withAuthQuery(`${BLITZ_RELAY_PATH}?since=${sinceMs}`);
+        const url = withAuthQuery(apiUrl(`${BLITZ_RELAY_PATH}?since=${sinceMs}`));
         const res = await fetch(url, {
             headers: authHeaders({ Accept: 'application/json' }),
             credentials: 'same-origin',

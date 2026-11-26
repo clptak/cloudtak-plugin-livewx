@@ -4,6 +4,8 @@
 import type { LiveWxMap } from '../core/map-types.ts';
 import { mapOf } from '../core/map-host.ts';
 import { pointUi } from '../core/point.ts';
+import { openPopup } from './popup.ts';
+import type { PopupAnchor } from './popup.ts';
 import { SURFACE_BG, SURFACE_BORDER, SURFACE_FG, SURFACE_MUTED } from '../core/theme.ts';
 
 const POPUP_STYLE_ID = 'livewx-alert-popup-style';
@@ -174,7 +176,7 @@ export function closeFeaturePopup(): void {
 function popupAnchor(
     map: LiveWxMap,
     lngLat: { lng: number; lat: number },
-): string {
+): PopupAnchor {
     try {
         const project = map.project?.bind(map);
         const host = map.getContainer?.();
@@ -211,28 +213,12 @@ export async function showFeatureHtml(
     ensureLinkHandler();
     closeFeaturePopup();
     try {
-        const ml = await import('maplibre-gl') as {
-            Popup?: new (opts: object) => {
-                setLngLat: (ll: object) => { setHTML: (h: string) => { addTo: (m: unknown) => { remove: () => void } } };
-                remove: () => void;
-            };
-            default?: { Popup?: new (opts: object) => {
-                setLngLat: (ll: object) => { setHTML: (h: string) => { addTo: (m: unknown) => { remove: () => void } } };
-                remove: () => void;
-            } };
-        };
-        const Popup = ml.Popup ?? ml.default?.Popup;
-        if (!Popup) return;
-        popup = new Popup({
-            closeButton: true,
-            maxWidth: '420px',
-            className: 'livewx-alert-popup',
+        popup = openPopup(map, lngLat, html, {
             anchor: popupAnchor(map, lngLat),
             offset: 12,
-        })
-            .setLngLat(lngLat)
-            .setHTML(html)
-            .addTo(map);
+            maxWidth: '420px',
+            className: 'livewx-alert-popup',
+        });
     } catch {
         /* popup optional */
     }
