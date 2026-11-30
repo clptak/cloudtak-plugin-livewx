@@ -12,14 +12,6 @@ import {
     REFRESH_MS,
     RIDGE_MAXZOOM,
 } from '../core/constants.ts';
-import {
-    applyLightning,
-    destroyLightning,
-    initLightning,
-    raiseLightningLayer,
-    refreshLightningView,
-    restoreLightningLayers,
-} from '../lightning/lightning.ts';
 import type { LiveWxMap, StyleLayer } from '../core/map-types.ts';
 import { mapOf as hostMapOf, registerModule, unregisterModule } from '../core/map-host.ts';
 import {
@@ -158,7 +150,9 @@ function statusText(): string {
         : (liveValidAt.value != null ? `Live · ${ageLabel(liveValidAt.value)}` : 'Live');
     const src = activeSource.value;
     if (src === 'canada') return `Canada · GeoMet · ${frame}`;
-    if (src === 'rainviewer') return `Global · RainViewer · ${frame}`;
+    if (src === 'rainviewer') {
+        return rainviewerHost ? `Global · RainViewer · ${frame}` : 'Global · RainViewer unavailable';
+    }
     const product = currentProduct();
     const site = findSite(state.siteId);
     const where = site ? (isMosaic(site.id) ? 'CONUS mosaic' : site.id) : state.siteId;
@@ -183,6 +177,13 @@ function applyTiles(map: LiveWxMap): void {
     let maxzoom: number;
     let sigBase: string;
 
+    if (src === 'rainviewer' && !rainviewerHost) {
+        // Never fall back to the US-only mosaic: it would look like Global covers only CONUS.
+        if (map.getLayer(RADAR_LAYER_ID)) map.removeLayer(RADAR_LAYER_ID);
+        if (map.getSource(RADAR_SOURCE_ID)) map.removeSource(RADAR_SOURCE_ID);
+        lastSourceSig = '';
+        return;
+    }
     if (src === 'rainviewer' && rainviewerHost) {
         // Replay uses frame stamp as RainViewer path; live uses cached host URL.
         if (state.replayIndex >= 0 && frames[state.replayIndex]) {
@@ -244,7 +245,6 @@ function applyTiles(map: LiveWxMap): void {
         },
     }, map.getLayer(ALERT_LINE_ID) ? ALERT_LINE_ID : firstSymbolLayer(map));
     stackAlertLayers(map);
-    raiseLightningLayer();
 }
 
 function isLiveWxLayer(layer: StyleLayer): boolean {
@@ -283,7 +283,6 @@ function keepOverlaysAboveBasemap(): void {
     try {
         for (const layer of covered) map.moveLayer?.(layer.id, beforeId);
         stackAlertLayers(map);
-        raiseLightningLayer();
     } catch {
         /* style not ready */
     }
@@ -487,7 +486,6 @@ function onStyle(map: LiveWxMap): void {
     attachRadarAgeControl(map);
     if (state.alertsEnabled && apiRef) startAlerts(apiRef);
     if (state.sitesOnMap && apiRef) startSiteMarkers(apiRef, onSitePicked);
-    restoreLightningLayers();
 }
 
 function onSitePicked(id: string): void {
@@ -510,7 +508,6 @@ export function applySiteMarkers(): void {
 export async function init(api: PluginAPI): Promise<void> {
     apiRef = api;
     protocolOn = await ensureFilterProtocol();
-    initLightning(api);
     registerModule({
         id: 'radar-core',
         restore: (map) => onStyle(map),
@@ -522,7 +519,6 @@ export async function init(api: PluginAPI): Promise<void> {
     }
     if (state.alertsEnabled) startAlerts(api);
     if (state.sitesOnMap) startSiteMarkers(api, onSitePicked);
-    if (state.lightningEnabled) applyLightning();
     if (state.overlayEnabled) void setOverlayEnabled(true);
 }
 
@@ -542,7 +538,6 @@ export function destroy(): void {
     }
     stopAlerts();
     stopSiteMarkers();
-    destroyLightning();
     unregisterModule('radar-core');
     const map = mapOf();
     detachMoveEnd(map);
@@ -588,7 +583,6 @@ export async function setOverlayEnabled(enabled: boolean): Promise<void> {
 export async function applyRadarSettings(): Promise<void> {
     persist();
     refreshSiteMarkers();
-    refreshLightningView();
     if (!state.overlayEnabled) {
         state.status = statusText();
         return;
@@ -625,11 +619,6 @@ export function applyAlerts(): void {
     if (!apiRef) return;
     if (state.alertsEnabled) startAlerts(apiRef);
     else stopAlerts();
-}
-
-export function applyLightningToggle(): void {
-    persist();
-    applyLightning();
 }
 
 export async function setReplayIndex(index: number): Promise<void> {
