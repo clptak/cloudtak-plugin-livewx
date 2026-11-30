@@ -1,4 +1,6 @@
 import { CONUS_SITE_ID, IEM_JSON_BASE, IEM_TMS_BASE, PROTOCOL_NAME } from '../core/constants.ts';
+import { fetchJson, viaProxy } from '../core/egress.ts';
+import { apiFetch } from '../core/host.ts';
 import { filterImageData } from './palette.ts';
 import { knownProductCodes, siteCode } from './products.ts';
 import type { FilterKind, RadarProduct } from './products.ts';
@@ -27,7 +29,22 @@ type AddProtocol = (
     handler: (params: ProtocolParams, abort?: AbortController) => Promise<{ data: ArrayBuffer | ImageBitmap | ImageData }>,
 ) => void;
 
+/** Set by vite.bundle.config.ts: the runtime bundle carries its own maplibre copy, whose protocol registry the host map never sees */
+declare const __CLOUDTAK_BUNDLE__: boolean | undefined;
+
 async function maplibreModule(): Promise<{ addProtocol?: AddProtocol; removeProtocol?: (name: string) => void } | null> {
+    if (typeof __CLOUDTAK_BUNDLE__ !== 'undefined' && __CLOUDTAK_BUNDLE__) {
+        // Bundle build: only the host's own maplibre can serve the host map, so use it when CloudTAK
+        // exposes it. Otherwise fall back to plain proxied tiles (no min-value filter).
+        const host = (globalThis as { __CLOUDTAK__?: Record<string, unknown> }).__CLOUDTAK__?.['maplibre-gl'] as {
+            addProtocol?: AddProtocol;
+            removeProtocol?: (name: string) => void;
+            default?: { addProtocol?: AddProtocol; removeProtocol?: (name: string) => void };
+        } | undefined;
+        const addProtocol = host?.addProtocol ?? host?.default?.addProtocol;
+        if (!addProtocol) return null;
+        return { addProtocol, removeProtocol: host?.removeProtocol ?? host?.default?.removeProtocol };
+    }
     try {
         const ml = await import('maplibre-gl') as {
             addProtocol?: AddProtocol;
@@ -89,7 +106,7 @@ async function handleProtocol(
     parsed.searchParams.delete('k');
 
     const blob = await cachedBlob(cacheKey(parsed), async () => {
-        const response = await fetch(parsed.toString());
+        const response = await apiFetch(viaProxy(parsed.toString()), { raw: true });
         if (!response.ok) {
             throw new Error(`Radar tile HTTP ${response.status}`);
         }
@@ -188,7 +205,8 @@ export function tileUrl(req: TileRequest, useProtocol: boolean): string {
     if (useProtocol) {
         return path.replace('https://', `${PROTOCOL_NAME}://`);
     }
-    return path;
+    // Tiles go through the CloudTAK proxy (token in the query) so they load in the apps too
+    return viaProxy(path);
 }
 
 export function mosaicLoopStamps(): string[] {
@@ -202,9 +220,7 @@ export function mosaicLoopStamps(): string[] {
 export async function fetchAvailableProducts(iemId: string): Promise<string[] | null> {
     try {
         const url = `${IEM_JSON_BASE}/radar.py?operation=available&radar=${encodeURIComponent(iemId)}`;
-        const res = await fetch(url);
-        if (!res.ok) return null;
-        const body = await res.json() as unknown;
+        const body = await fetchJson<unknown>(url);
         return extractProductCodes(body);
     } catch {
         return null;
@@ -253,9 +269,7 @@ export async function fetchSiteScans(
             + `&product=${encodeURIComponent(productCode)}`
             + `&start=${encodeURIComponent(startIso)}`
             + `&end=${encodeURIComponent(endIso)}`;
-        const res = await fetch(url);
-        if (!res.ok) return [];
-        const body = await res.json() as unknown;
+        const body = await fetchJson<unknown>(url);
         return extractScans(body);
     } catch {
         return [];
@@ -335,11 +349,9 @@ export function shortAgeLabel(at: number, now = Date.now()): string {
 
 export async function fetchMosaicValidAt(): Promise<number | null> {
     try {
-        const res = await fetch(`${IEM_JSON_BASE}/tms.py`);
-        if (!res.ok) return null;
-        const body = await res.json() as {
+        const body = await fetchJson<{
             services?: Array<{ id?: string; utc_valid?: string; layername?: string }>;
-        };
+        }>(`${IEM_JSON_BASE}/tms.py`);
         const services = body.services ?? [];
         const prefer = services.find((s) => /n0q/i.test(`${s.id ?? ''} ${s.layername ?? ''}`))
             ?? services[0];
@@ -349,4 +361,11 @@ export async function fetchMosaicValidAt(): Promise<number | null> {
     } catch {
         return null;
     }
+}
+
+/** True when the radar min-value filter can't work (bundle without a host maplibre to register the protocol on). */
+export function filterInop(): boolean {
+    if (typeof __CLOUDTAK_BUNDLE__ === 'undefined' || !__CLOUDTAK_BUNDLE__) return false;
+    const host = (globalThis as { __CLOUDTAK__?: Record<string, unknown> }).__CLOUDTAK__;
+    return !host?.['maplibre-gl'];
 }

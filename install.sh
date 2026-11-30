@@ -37,6 +37,8 @@
 set -euo pipefail
 
 INSTALL_DIR_NAME="livewx-radar"
+# Oldest CloudTAK this plugin is built and verified against (no upper limit)
+MIN_CLOUDTAK="14.4.1"
 PLUGIN_GIT_URL="${LIVEWX_GIT_URL:-https://github.com/ValleyTacticalSolutions/cloudtak-plugin-livewx.git}"
 PLUGIN_GIT_REF="${LIVEWX_GIT_REF:-main}"
 
@@ -175,6 +177,14 @@ if [ ! -d "$CT_DIR/app" ]; then
     exit 1
 fi
 
+# Warn when the CloudTAK checkout is older than the supported minimum
+CT_VERSION="$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*//p' "$CT_DIR/package.json" 2>/dev/null | head -n1)"
+if [ -n "$CT_VERSION" ] && [ "$(printf '%s
+%s
+' "$MIN_CLOUDTAK" "$CT_VERSION" | sort -V | head -n1)" != "$MIN_CLOUDTAK" ]; then
+    echo "WARNING: CloudTAK v$CT_VERSION is older than the supported minimum v$MIN_CLOUDTAK; the plugin may not work." >&2
+fi
+
 PLUGIN_DEST="$CT_DIR/app/plugins/$INSTALL_DIR_NAME"
 LEGACY_DEST="$CT_DIR/api/web/plugins/$INSTALL_DIR_NAME"
 SERVER_ROUTE_DEST="$CT_DIR/api/stateless/routes/plugin-livewx.ts"
@@ -226,20 +236,15 @@ else
     mkdir -p "$CT_DIR/app/plugins"
 
     rm -rf "$PLUGIN_DEST"
-    mkdir -p "$PLUGIN_DEST/lib" "$PLUGIN_DEST/data" "$PLUGIN_DEST/server"
+    mkdir -p "$PLUGIN_DEST/lib" "$PLUGIN_DEST/data"
     cp "$SOURCE_DIR/index.ts" "$SOURCE_DIR/package.json" "$SOURCE_DIR/tsconfig.json" \
         "$SOURCE_DIR/eslint.config.js" "$SOURCE_DIR/env.d.ts" "$PLUGIN_DEST/"
     cp -R "$SOURCE_DIR/lib/." "$PLUGIN_DEST/lib/"
     cp -R "$SOURCE_DIR/data/." "$PLUGIN_DEST/data/"
-    if [ -f "$SOURCE_DIR/server/$SERVER_ROUTE_SRC_NAME" ]; then
-        cp "$SOURCE_DIR/server/$SERVER_ROUTE_SRC_NAME" "$PLUGIN_DEST/server/"
-        if [ -d "$CT_DIR/api/stateless/routes" ]; then
-            cp "$SOURCE_DIR/server/$SERVER_ROUTE_SRC_NAME" "$SERVER_ROUTE_DEST"
-            echo "Installed server route: api/stateless/routes/$SERVER_ROUTE_SRC_NAME"
-            echo "  (Blitzortung relay + CORS proxy — required for live lightning)"
-        else
-            echo "WARNING: $CT_DIR/api/stateless/routes not found — client plugin installed without relay." >&2
-        fi
+    # Older versions installed a server route; the plugin no longer needs one
+    if [ -f "$SERVER_ROUTE_DEST" ]; then
+        rm -f "$SERVER_ROUTE_DEST"
+        echo "Removed old server route: api/stateless/routes/$SERVER_ROUTE_SRC_NAME"
     fi
     echo "Installed plugin: app/plugins/$INSTALL_DIR_NAME"
     echo "  source: $SOURCE_DIR"

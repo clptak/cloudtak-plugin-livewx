@@ -189,7 +189,7 @@
                     class='form-label mb-1'
                     for='livewx-filter'
                 >
-                    Filter {{ filterLabel }}
+                    Filter {{ filterLabel }}<template v-if='filterIsInop'> (INOP - IN DEVELOPMENT)</template>
                 </label>
                 <input
                     id='livewx-filter'
@@ -199,6 +199,7 @@
                     step='1'
                     :max='filterCeiling'
                     :value='state.filter'
+                    :disabled='filterIsInop'
                     @input='onFilter'
                     @wheel.prevent='onFilterWheel'
                 >
@@ -281,7 +282,6 @@ import {
     activeSource,
     currentProduct,
     applyFilter,
-    tileFilterSupported,
     applyOpacity,
     applyRadarSettings,
     availableCodes,
@@ -305,7 +305,7 @@ import {
     type RadarProvider,
 } from '../core/state.ts';
 import { setLayerEnabled } from '../layers/registry.ts';
-import { ageLabel, shortAgeLabel } from './tiles.ts';
+import { ageLabel, filterInop, shortAgeLabel } from './tiles.ts';
 
 defineProps<{
     api: PluginAPI;
@@ -341,10 +341,11 @@ const providerHint = computed(() => {
     return 'US NEXRAD mosaics and single-site RIDGE via IEM';
 });
 const filterAvailable = computed(() => {
-    if (!iemControls.value || !tileFilterSupported()) return false;
+    if (!iemControls.value) return false;
     const kind = current.value?.filterKind;
     return kind === 'reflectivity' || kind === 'velocity';
 });
+const filterIsInop = filterInop();
 const filterCeiling = computed(() => filterMax(current.value?.filterKind ?? 'reflectivity'));
 const filterLabel = computed(() => {
     const kind = current.value?.filterKind ?? 'reflectivity';

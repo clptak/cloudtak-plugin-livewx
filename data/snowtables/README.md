@@ -15,7 +15,7 @@ Keys must match the Snow Tables feed exactly (`https://www.weather.gov/source/fg
 ## Decisions
 
 1. **Northern Arizona only.** As of 2026-10-16, NWS Flagstaff is the only one of 123 NWS forecast offices that publishes Snow Tables, so there is no office selector.
-2. **Unofficial source.** The tables come from FGZ's own JSON feed, not an official NWS API. The plugin reads it through the LiveWX proxy (`www.weather.gov` is allowlisted) and always links to the official page.
+2. **Unofficial source.** The tables come from FGZ's own JSON feed, not an official NWS API. The plugin reads it through CloudTAK's proxy (`https://www.weather.gov` must be in `proxy::whitelist`) and always links to the official page.
 3. **12-hour periods, 72 hours only, Arizona time.** The page and map show one location at a time as six 12-hour periods (Day 5 AM–5 PM, Night 5 PM–5 AM MST, `America/Phoenix`) plus a 72-hour total. FGZ's tables are unreliable beyond 72 hours, so later periods are not shown.
 4. **Place coordinates are geocoded, then reviewed by the maintainer.** Sources in order of trust: manual overrides → NWS's own lat/lon from the FGZ Snow Forecast feed → USGS GNIS (AZ/NM) → OpenStreetMap Nominatim (only where GNIS has nothing).
 5. **Milepost coordinates come from ADOT** (`azgeo.az.gov/arcgis/rest/services/adot/Mileposts/MapServer/0`): active mainline posts only, cardinal-direction post preferred, with elevation.
